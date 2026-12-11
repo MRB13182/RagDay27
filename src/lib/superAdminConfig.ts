@@ -41,6 +41,7 @@ import paymentNumberBSRaw from '../super-admin/03. reg-settings/Text/Payment num
 import paymentNumberHURaw from '../super-admin/03. reg-settings/Text/Payment number HU.txt?raw';
 import lastRegistrationDateRaw from '../super-admin/03. reg-settings/Text/Last Registration date.txt?raw';
 import registrationToggleRaw from '../super-admin/03. reg-settings/Text/Countdown enable disable.txt?raw';
+import registrationAvailabilityRaw from '../super-admin/03. reg-settings/Text/Enable Disable.txt?raw';
 import backJerseyPic from '../super-admin/03. reg-settings/Pic/back jersey preview.png';
 
 // 05. Important Notice
@@ -507,7 +508,10 @@ export function calculateRegistrationOpenState(): {
   reason: 'active' | 'before_start' | 'after_end' | 'manual_enabled' | 'manual_disabled';
 } {
   try {
-    const toggleContent = getSavedSuperAdminText('03. reg-settings/Text/Enable Disable.txt', 'enable').trim();
+    const toggleContent = getSavedSuperAdminText(
+      '03. reg-settings/Text/Enable Disable.txt',
+      String(registrationAvailabilityRaw || '').trim() || 'enable'
+    ).trim();
     const regToggle = toggleContent.toLowerCase();
     const manualOverride = safeStorage.getItem('rd27_manual_reg_override');
 
@@ -543,6 +547,13 @@ export function setManualRegistrationOverride(override: 'enable' | 'disable' | '
     safeStorage.removeItem('rd27_manual_reg_override');
   } else {
     safeStorage.setItem('rd27_manual_reg_override', override);
+  }
+  try {
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('superadmin-config-updated', { detail: { source: 'manual-reg-override', override } }));
+    }
+  } catch {
+    // Optional browser event dispatch guard
   }
 }
 
@@ -613,8 +624,8 @@ export function getCountdownSettingsConfig() {
     return {
       eventDate,
       registrationDeadline: deadline,
-      countdownEnabled: !/^(disable|disabled)$/i.test(eventToggle),
-      registrationCountdownEnabled: !/^(disable|disabled)$/i.test(registrationToggle),
+      countdownEnabled: !/^(disable|disabled|false|0|off|no)$/i.test(eventToggle.trim()),
+      registrationCountdownEnabled: !/^(disable|disabled|false|0|off|no)$/i.test(registrationToggle.trim()),
     };
   } catch {
     return {
@@ -731,7 +742,7 @@ export function parsePopupNoticeConfig(rawInput?: string, legacyEnabled?: boolea
   ).toLowerCase().trim();
   const fallbackEnabled = typeof legacyEnabled === 'boolean'
     ? legacyEnabled
-    : !/^(disable|disabled)$/i.test(enableRaw);
+    : (enableRaw ? !/^(disable|disabled|false|0|off|no)$/i.test(enableRaw) : false);
 
   const rawText = typeof rawInput === 'string'
     ? rawInput.trim()
@@ -748,7 +759,7 @@ export function parsePopupNoticeConfig(rawInput?: string, legacyEnabled?: boolea
         intervalSeconds?: unknown;
         items?: Array<{ id?: unknown; title?: unknown; message?: unknown; enabled?: unknown }>;
       };
-      const enabled = typeof parsed.enabled === 'boolean' ? parsed.enabled : fallbackEnabled;
+      const enabled = parseBooleanLike(parsed.enabled, fallbackEnabled);
       const rawInterval = Number(parsed.intervalSeconds);
       const intervalSeconds = Number.isFinite(rawInterval)
         ? Math.min(60, Math.max(1, Math.round(rawInterval)))

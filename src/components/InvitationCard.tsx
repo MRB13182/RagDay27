@@ -22,7 +22,7 @@ export const InvitationCard: React.FC<InvitationCardProps> = ({
 
   const studentName = record.full_name || '';
   const roll = record.class_roll || '—';
-  const studentId = record.student_id || record.id || record.class_roll || '—';
+  const studentId = record.student_id || '—';
   const section = record.academic_section || '—';
   const regNo = record.registration_no || 'RD27-001';
 

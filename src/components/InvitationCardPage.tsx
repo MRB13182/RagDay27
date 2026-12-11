@@ -470,7 +470,7 @@ export const InvitationCardPage: React.FC<InvitationCardPageProps> = ({
                       <IdCard className="w-3 h-3 text-[#8BEAFF]" />
                       <span>Student ID</span>
                     </div>
-                    <span className="text-[#F5F7FA] font-black text-base sm:text-lg mt-1 block tabular-nums">{matchedRecord.student_id || matchedRecord.id || '—'}</span>
+                    <span className="text-[#F5F7FA] font-black text-base sm:text-lg mt-1 block tabular-nums">{matchedRecord.student_id || '—'}</span>
                   </div>
                   <div className="p-3 rounded-2xl bg-[#090C13]/95 border border-[#C9D0D9]/15">
                     <div className="flex items-center gap-1.5 text-[#8B95A5] font-bold uppercase text-[10px]">
@@ -562,7 +562,7 @@ export const InvitationCardPage: React.FC<InvitationCardPageProps> = ({
                     National Ideal College
                   </h3>
                   <p className="text-xs sm:text-sm font-bold text-[#94A0B2] mt-0.5">
-                    Rag Day of NIC 27
+                    {websiteSettings?.eventName || 'Rag Day of NIC 27'}
                   </p>
                 </div>
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#090C13] border border-[#C9D0D9]/20 text-[10px] font-mono font-extrabold text-[#C9D0D9] uppercase tracking-widest">

@@ -681,7 +681,9 @@ export default function App() {
                     paymentSettings={paymentSettings}
                     existingRegistrations={invitations}
                     initialRecord={reRegisterRecord}
+                    registrationOpen={registrationSettingsConfig.registrationOpen}
                     registrationDeadline={countdownSettingsConfig.registrationDeadline}
+                    registrationCountdownEnabled={countdownSettingsConfig.registrationCountdownEnabled}
                     onResetReRegister={() => setReRegisterRecord(null)}
                   />
                 </Suspense>
@@ -700,12 +702,12 @@ export default function App() {
                     onNavigateToRegister={(record?: InvitationRecord) => {
                       if (record?.status === 'rejected') {
                         setReRegisterRecord(record);
-                      } else {
-                        // Pending/approved records must not enter rejected recovery mode.
-                        setReRegisterRecord(null);
+                        setActiveTab('register');
+                        safeScrollToTop();
+                        return;
                       }
-                      setActiveTab('register');
-                      safeScrollToTop();
+                      // Pending/approved or fresh registrations route through handleOpenRegistration.
+                      handleOpenRegistration();
                     }}
                     pdfSettings={pdfSettings}
                     websiteSettings={websiteSettings}

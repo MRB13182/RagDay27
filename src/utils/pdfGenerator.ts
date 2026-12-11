@@ -193,7 +193,7 @@ export const generateRegistrationListPDF = async (
   doc.setFontSize(8);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(148, 163, 184);
-  const eventDateText = websiteSettings?.eventDate || 'November 20, 2026';
+  const eventDateText = websiteSettings?.eventDate || 'November 27, 2027';
   const venueText = websiteSettings?.venue || 'Central Amphitheatre';
   doc.text(
     `Event Date: ${eventDateText}   |   Venue: ${venueText}   |   Total Registrations: ${sortedRecords.length}`,
@@ -368,26 +368,6 @@ export const generateInvitationCardPDF = (
     compress: true,
   });
 
-  // Load the actual database photo and site logo before any drawing so jsPDF receives real image data.
-  const loadImage = (src: string) =>
-    new Promise<HTMLImageElement>((resolve, reject) => {
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error(`Unable to load image: ${src}`));
-      img.src = src;
-    });
-
-  const imageToDataUrl = (img: HTMLImageElement, mime = 'image/jpeg') => {
-    const canvas = document.createElement('canvas');
-    canvas.width = img.naturalWidth || img.width;
-    canvas.height = img.naturalHeight || img.height;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Canvas is unavailable.');
-    ctx.drawImage(img, 0, 0);
-    return canvas.toDataURL(mime, 0.94);
-  };
-
   const drawTextFit = (text: string, x: number, y: number, maxWidth: number, size: number, weight: 'normal' | 'bold' | 'italic' = 'normal') => {
     let fontSize = size;
     doc.setFont('helvetica', weight);
@@ -399,8 +379,8 @@ export const generateInvitationCardPDF = (
     doc.text(text, x, y);
   };
 
-  const safeEventDate = '15 December 2027';
-  const safeVenue = 'National Ideal College Campus';
+  const safeEventDate = _websiteSettings?.eventDate?.trim() || '15 December 2027';
+  const safeVenue = _websiteSettings?.venue?.trim() || 'National Ideal College Campus';
   const name = record.full_name.trim();
   const section = record.academic_section?.trim() || '—';
   const roll = record.class_roll?.trim() || '—';
@@ -623,5 +603,5 @@ export const generateInvitationCardPDF = (
     doc.save(`RD27_Invitation_${regNo}.pdf`);
   };
 
-  void render();
+  return render();
 };

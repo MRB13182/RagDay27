@@ -166,6 +166,16 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   // Registration Auto / Manual state
   const [regState, setRegState] = useState(calculateRegistrationOpenState);
 
+  useEffect(() => {
+    const syncRegState = () => setRegState(calculateRegistrationOpenState());
+    window.addEventListener('superadmin-config-updated', syncRegState);
+    window.addEventListener('storage', syncRegState);
+    return () => {
+      window.removeEventListener('superadmin-config-updated', syncRegState);
+      window.removeEventListener('storage', syncRegState);
+    };
+  }, []);
+
   const handleToggleRegistrationOpen = () => {
     if (regState.isOpen) {
       setConfirmDialog({
@@ -1241,7 +1251,13 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               {selectedRecord.status === 'approved' && (
                 <div className="pt-2">
                   <button
-                    onClick={() => generateInvitationCardPDF(selectedRecord, pdfSettings, websiteSettings)}
+                    onClick={async () => {
+                      try {
+                        await generateInvitationCardPDF(selectedRecord, pdfSettings, websiteSettings);
+                      } catch (err: any) {
+                        setActionMessage({ text: err?.message || 'Unable to generate invitation pass PDF.', type: 'error' });
+                      }
+                    }}
                     className="w-full py-3 rounded-xl glass-button-primary font-bold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <Download className="w-4 h-4" />

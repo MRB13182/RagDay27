@@ -81,8 +81,19 @@ const missingFiles = checkPaths.filter((p) => {
   return !fs.existsSync(target) || !fs.statSync(target).isFile();
 });
 
+const hasFilesRecursively = (target) => {
+  if (!fs.existsSync(target)) return false;
+  const stat = fs.statSync(target);
+  if (stat.isFile()) return true;
+  if (!stat.isDirectory()) return false;
+  for (const entry of fs.readdirSync(target)) {
+    if (hasFilesRecursively(path.join(target, entry))) return true;
+  }
+  return false;
+};
+
 const lingeringDuplicates = forbiddenLegacyPaths.filter((p) =>
-  fs.existsSync(path.join(base, p))
+  hasFilesRecursively(path.join(base, p))
 );
 
 if (missingDirs.length || missingFiles.length || lingeringDuplicates.length) {

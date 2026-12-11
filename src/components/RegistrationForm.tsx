@@ -58,6 +58,7 @@ interface RegistrationFormProps {
   initialRecord?: InvitationRecord | null;
   registrationOpen?: boolean;
   registrationDeadline?: string;
+  registrationCountdownEnabled?: boolean;
   onResetReRegister?: () => void;
   onGenderChange?: (gender: GenderType) => void;
 }
@@ -144,7 +145,8 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
   existingRegistrations = [],
   initialRecord = null,
   registrationOpen = true,
-  registrationDeadline = '2026-11-01T23:59:59',
+  registrationDeadline = '2027-01-25T23:59:59',
+  registrationCountdownEnabled = true,
   onResetReRegister,
   onGenderChange,
 }) => {
@@ -261,13 +263,6 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
       academicSection: initialRecord.academic_section || '',
     } : null);
   }, [initialRecord, onGenderChange]);
-
-  // Keep fee in sync
-  useEffect(() => {
-    if (paymentSettings?.registrationFee) {
-      setFormData(prev => ({ ...prev, amount: paymentSettings.registrationFee }));
-    }
-  }, [paymentSettings?.registrationFee]);
 
   // Determine flagged fields from rejection reason
   const flaggedFields = React.useMemo(() => {
@@ -729,7 +724,7 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
         </div>
 
         {/* Static Registration Closing Date Banner */}
-        {registrationDeadline && (
+        {registrationCountdownEnabled && registrationDeadline && (
           <RegistrationDeadlineBanner deadline={registrationDeadline} />
         )}
 
@@ -1095,14 +1090,14 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
                         <span className="w-9 h-9 rounded-lg bg-white/95 flex items-center justify-center p-1 shrink-0"><BkashLogo className="w-6 h-6"/></span>
                         <div className="min-w-0"><div className="text-[10px] font-bold uppercase tracking-wider text-[#C9D0D9]">bKash Personal</div><div className="truncate font-mono text-sm text-[#F5F7FA] tabular-nums">{activeBkashNumber || 'Not configured'}</div></div>
                       </div>
-                      <button type="button" disabled={!activeBkashNumber} onClick={()=>handleCopyAccount(activeBkashNumber.replace(/\D/g,''),'bkash')} className="rounded-lg border border-[#8BEAFF]/35 bg-[#8BEAFF]/12 hover:bg-[#8BEAFF]/22 px-3 py-2 text-xs font-bold text-[#8BEAFF] disabled:opacity-40 cursor-pointer shrink-0"><Copy className="mr-1 inline w-3.5 h-3.5"/>Copy</button>
+                      <button type="button" disabled={!activeBkashNumber} onClick={()=>handleCopyAccount(activeBkashNumber.replace(/\D/g,'') || activeBkashNumber,'bkash')} className="rounded-lg border border-[#8BEAFF]/35 bg-[#8BEAFF]/12 hover:bg-[#8BEAFF]/22 px-3 py-2 text-xs font-bold text-[#8BEAFF] disabled:opacity-40 cursor-pointer shrink-0 inline-flex items-center gap-1">{copiedAccount === 'bkash' ? <Check className="w-3.5 h-3.5"/> : <Copy className="w-3.5 h-3.5"/>}{copiedAccount === 'bkash' ? 'Copied' : 'Copy'}</button>
                     </div>
                     <div className="flex items-center justify-between gap-3 rounded-xl border border-[#C9D0D9]/22 bg-[#10141B] p-3">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span className="w-9 h-9 rounded-lg bg-white/95 flex items-center justify-center p-1 shrink-0"><NagadLogo className="w-6 h-6"/></span>
                         <div className="min-w-0"><div className="text-[10px] font-bold uppercase tracking-wider text-[#C9D0D9]">Nagad Personal</div><div className="truncate font-mono text-sm text-[#F5F7FA] tabular-nums">{activeNagadNumber || 'Not configured'}</div></div>
                       </div>
-                      <button type="button" disabled={!activeNagadNumber} onClick={()=>handleCopyAccount(activeNagadNumber.replace(/\D/g,''),'nagad')} className="rounded-lg border border-[#8BEAFF]/35 bg-[#8BEAFF]/12 hover:bg-[#8BEAFF]/22 px-3 py-2 text-xs font-bold text-[#8BEAFF] disabled:opacity-40 cursor-pointer shrink-0"><Copy className="mr-1 inline w-3.5 h-3.5"/>Copy</button>
+                      <button type="button" disabled={!activeNagadNumber} onClick={()=>handleCopyAccount(activeNagadNumber.replace(/\D/g,'') || activeNagadNumber,'nagad')} className="rounded-lg border border-[#8BEAFF]/35 bg-[#8BEAFF]/12 hover:bg-[#8BEAFF]/22 px-3 py-2 text-xs font-bold text-[#8BEAFF] disabled:opacity-40 cursor-pointer shrink-0 inline-flex items-center gap-1">{copiedAccount === 'nagad' ? <Check className="w-3.5 h-3.5"/> : <Copy className="w-3.5 h-3.5"/>}{copiedAccount === 'nagad' ? 'Copied' : 'Copy'}</button>
                     </div>
                   </div>
                   <p className="text-[11px] text-[#8B95A5]">Manual bKash/Nagad Send Money only. No online payment gateway is used.</p>
