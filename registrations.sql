@@ -22,9 +22,7 @@ create table if not exists public.registrations (
   sender_mobile_no text not null,
   payment_time text not null,
   transaction_id text,
-  jersey_back_name varchar(14) not null,
-  jersey_number varchar(3) not null check (jersey_number ~ '^[0-9]{1,3}$' and jersey_number::integer between 0 and 999),
-  jersey_size text not null check (jersey_size in ('S','M','L','XL','2XL','3XL','4XL')),
+  tshirt_size text not null check (tshirt_size in ('S','M','L','XL','XXL','XXXL')),
   gender text not null check (gender in ('male','female')),
   status text not null default 'pending' check (status in ('pending','approved','rejected')),
   reject_reason text,
@@ -157,9 +155,7 @@ create or replace function public.create_registration(
   p_sender_mobile_no text,
   p_payment_time text,
   p_transaction_id text,
-  p_jersey_back_name text,
-  p_jersey_number text,
-  p_jersey_size text,
+  p_tshirt_size text,
   p_gender text
 )
 returns public.registrations
@@ -171,9 +167,18 @@ declare
   v_next record;
   v_new_reg public.registrations;
   clean_id text := trim(coalesce(p_student_id, ''));
+  clean_size text := upper(trim(coalesce(p_tshirt_size, '')));
+  clean_method text := lower(trim(coalesce(p_send_method, '')));
+  clean_gender text := lower(trim(coalesce(p_gender, '')));
 begin
   if clean_id = '' then
     raise exception 'REQUIRED_FIELD_MISSING: Student ID is required.';
+  end if;
+  if clean_method not in ('bkash', 'nagad') then
+    raise exception 'INVALID_PAYMENT_METHOD: Payment method must be bKash or Nagad.';
+  end if;
+  if clean_size not in ('S', 'M', 'L', 'XL', 'XXL', 'XXXL') then
+    raise exception 'INVALID_TSHIRT_SIZE: Please select a valid T-shirt size (S, M, L, XL, XXL, XXXL).';
   end if;
   if exists (select 1 from public.registrations r where trim(r.student_id) = clean_id) then
     raise exception 'DUPLICATE_REGISTRATION: Student ID already registered.';
@@ -184,13 +189,12 @@ begin
     sl_no, registration_no, full_name, class_roll, student_id,
     contact_mobile_number, academic_group, academic_section, student_photo,
     send_method, sender_mobile_no, payment_time, transaction_id,
-    jersey_back_name, jersey_number, jersey_size, gender, status
+    tshirt_size, gender, status
   ) values (
     v_next.next_sl_no, v_next.next_registration_no, trim(p_full_name), trim(p_class_roll), clean_id,
     trim(p_contact_mobile_number), trim(p_academic_group), trim(p_academic_section), p_student_photo,
-    trim(p_send_method), trim(p_sender_mobile_no), trim(p_payment_time),
-    nullif(trim(p_transaction_id), ''), trim(p_jersey_back_name),
-    trim(p_jersey_number), trim(p_jersey_size), trim(p_gender), 'pending'
+    clean_method, trim(p_sender_mobile_no), trim(p_payment_time),
+    nullif(trim(p_transaction_id), ''), clean_size, clean_gender, 'pending'
   ) returning * into v_new_reg;
   return v_new_reg;
 end;
@@ -400,9 +404,7 @@ create or replace function public.resubmit_rejected_registration(
   p_sender_mobile_no text,
   p_payment_time text,
   p_transaction_id text,
-  p_jersey_back_name text,
-  p_jersey_number text,
-  p_jersey_size text,
+  p_tshirt_size text,
   p_gender text
 )
 returns public.registrations
@@ -411,7 +413,12 @@ security definer
 as $$
 declare
   v_reg public.registrations;
+  clean_size text := upper(trim(coalesce(p_tshirt_size, '')));
 begin
+  if clean_size not in ('S', 'M', 'L', 'XL', 'XXL', 'XXXL') then
+    raise exception 'INVALID_TSHIRT_SIZE: Please select a valid T-shirt size (S, M, L, XL, XXL, XXXL).';
+  end if;
+
   select * into v_reg from public.registrations where id = p_registration_id and status = 'rejected';
   if not found then
     raise exception 'REJECTED_REGISTRATION_NOT_FOUND' using errcode = 'P0001';
@@ -429,9 +436,7 @@ begin
       sender_mobile_no = trim(p_sender_mobile_no),
       payment_time = trim(p_payment_time),
       transaction_id = nullif(trim(p_transaction_id), ''),
-      jersey_back_name = trim(p_jersey_back_name),
-      jersey_number = trim(p_jersey_number),
-      jersey_size = trim(p_jersey_size),
+      tshirt_size = clean_size,
       gender = trim(p_gender),
       status = 'pending',
       reject_reason = null,
@@ -515,9 +520,7 @@ begin
       'sender_mobile_no', r.sender_mobile_no,
       'payment_time', r.payment_time,
       'transaction_id', r.transaction_id,
-      'jersey_back_name', r.jersey_back_name,
-      'jersey_number', r.jersey_number,
-      'jersey_size', r.jersey_size,
+      'tshirt_size', r.tshirt_size,
       'gender', r.gender,
       'approved_at', r.approved_at,
       'created_at', r.created_at,
@@ -581,9 +584,7 @@ begin
     'sender_mobile_no', r.sender_mobile_no,
     'payment_time', r.payment_time,
     'transaction_id', r.transaction_id,
-    'jersey_back_name', r.jersey_back_name,
-    'jersey_number', r.jersey_number,
-    'jersey_size', r.jersey_size,
+    'tshirt_size', r.tshirt_size,
     'gender', r.gender,
     'reject_reason', r.reject_reason,
     'rejected_at', r.rejected_at,

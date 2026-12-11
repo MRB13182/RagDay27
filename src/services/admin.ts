@@ -1,4 +1,4 @@
-import type { InvitationRecord } from '../types';
+import { normalizeTShirtSize, type InvitationRecord } from '../types';
 import { supabase, getStoredAdminPasscode } from '../lib/supabase';
 import { toNullableUuid } from './registrations';
 import { resolveStudentPhotoUrl } from './storage';
@@ -54,9 +54,7 @@ export function mapRowToInvitation(row: any): InvitationRecord {
     sender_mobile_no: row?.sender_mobile_no || '',
     payment_time: row?.payment_time || '',
     transaction_id: row?.transaction_id || undefined,
-    jersey_back_name: row?.jersey_back_name || '',
-    jersey_number: row?.jersey_number || '',
-    jersey_size: row?.jersey_size || 'L',
+    tshirt_size: normalizeTShirtSize(pickFirstText(row?.tshirt_size, row?.tshirtSize, row?.jersey_size, row?.jerseySize)),
     gender: rawGender === 'female' ? 'female' : 'male',
     status: rawStatus === 'approved' || rawStatus === 'rejected' ? rawStatus : 'pending',
     reject_reason: row?.reject_reason || undefined,

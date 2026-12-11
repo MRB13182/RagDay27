@@ -489,16 +489,6 @@
   outline-offset: 3px;
 }
 
-.registration-theme .jersey-number-input {
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
-}
-
-.registration-theme .jersey-number-input[aria-invalid="true"] {
-  border-color: #f43f5e;
-  box-shadow: 0 0 0 2px rgba(244, 63, 94, 0.22);
-}
-
 /* Fallback for browsers without backdrop-filter */
 @supports not (backdrop-filter: blur(10px)) {
   .glass-panel,

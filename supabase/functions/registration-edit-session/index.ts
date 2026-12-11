@@ -62,9 +62,7 @@ const valid = (p:any) =>
   ["bkash","nagad"].includes(String(p.send_method).toLowerCase()) &&
   /^\d{11}$/.test(String(p.sender_mobile_no||"")) &&
   typeof p.payment_time==="string" && p.payment_time.trim().length>0 &&
-  typeof p.jersey_back_name==="string" && p.jersey_back_name.trim().length>0 && p.jersey_back_name.trim().length<=14 &&
-  /^\d{1,3}$/.test(String(p.jersey_number||"")) &&
-  ["S","M","L","XL","2XL","3XL","4XL"].includes(String(p.jersey_size));
+  ["S","M","L","XL","XXL","XXXL"].includes(String(p.tshirt_size||"").trim().toUpperCase());
 
 Deno.serve(async (req:Request) => {
   const origin = req.headers.get("origin");
@@ -139,6 +137,10 @@ Deno.serve(async (req:Request) => {
       });
       if (sessionErr) throw sessionErr;
 
+      const rawSize = String(r.tshirt_size || r.jersey_size || '').trim().toUpperCase();
+      const normalizedSize = rawSize === '2XL' ? 'XXL' : (rawSize === '3XL' || rawSize === '4XL') ? 'XXXL' : rawSize;
+      const sanitizedRecord = { ...r, tshirt_size: normalizedSize };
+
       return reply({
         success: true,
         token,
@@ -147,7 +149,7 @@ Deno.serve(async (req:Request) => {
           edit_count: r.edit_count || 0,
           edit_locked: !!r.edit_locked,
           edit_deadline: setting.edit_deadline,
-          record: r
+          record: sanitizedRecord
         }
       }, 200, origin, { "Set-Cookie": cookie(token, 900) });
     }
@@ -157,7 +159,7 @@ Deno.serve(async (req:Request) => {
       if (!token) return fail("Edit session expired. Verify your registration again.", 401, origin);
       const tokenHash = await hash(token);
       const p = b.registration || {};
-      const allowed = ["full_name","class_roll","student_id","contact_mobile_number","academic_group","academic_section","student_photo","send_method","sender_mobile_no","payment_time","transaction_id","jersey_back_name","jersey_number","jersey_size"];
+      const allowed = ["full_name","class_roll","student_id","contact_mobile_number","academic_group","academic_section","student_photo","send_method","sender_mobile_no","payment_time","transaction_id","tshirt_size"];
       if (Object.keys(p).some(k => !allowed.includes(k)) || !valid(p)) {
         return fail("One or more submitted fields are invalid.", 400, origin);
       }

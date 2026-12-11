@@ -35,7 +35,7 @@ export const DEFAULT_EVENT_CARDS: EventCard[] = [
     icon: 'credit-card',
     title: 'Registration Fee',
     description: '500 BDT',
-    subDetail: 'Includes Custom Jersey, Food & VIP Pass',
+    subDetail: 'Includes Official T-Shirt, Food & VIP Pass',
     customColor: 'emerald',
     order: 3,
     visible: true,
@@ -45,7 +45,7 @@ export const DEFAULT_EVENT_CARDS: EventCard[] = [
     icon: 'clock',
     title: 'Last Registration Date',
     description: 'October 31, 2027',
-    subDetail: 'Strict deadline for custom jersey print',
+    subDetail: 'Strict deadline for T-shirt size confirmation',
     customColor: 'amber',
     order: 4,
     visible: true,
@@ -54,7 +54,7 @@ export const DEFAULT_EVENT_CARDS: EventCard[] = [
 
 export const DEFAULT_WEBSITE_SETTINGS: WebsiteSettings = {
   eventName: 'Rag Day 27 (RD27)',
-  eventDescription: 'A tribute to our shared stories, late-night campus laughs, and timeless bond. Join us for the ultimate celebration featuring custom jerseys, grand gala feast, and live musical nostalgia.',
+  eventDescription: 'A tribute to our shared stories, late-night campus laughs, and timeless bond. Join us for the ultimate celebration featuring the official Batch 27 T-shirt, grand gala feast, and live musical nostalgia.',
   eventDate: 'November 27, 2027',
   eventTime: '10:00 AM – 11:30 PM',
   eventDay: 27,
@@ -65,7 +65,7 @@ export const DEFAULT_WEBSITE_SETTINGS: WebsiteSettings = {
   lastRegDate: 'October 31, 2027',
   footerText: 'Official Batch 2027 Committee · Executive Administration',
   copyrightText: '© 2027 RD27. All Rights Reserved.',
-  bannerText: 'Official Batch 27 Registration Portal · Please confirm custom jersey before October 31',
+  bannerText: 'Official Batch 27 Registration Portal · Please confirm your registration before October 31',
   bannerActive: true,
 };
 
@@ -111,15 +111,15 @@ export const DEFAULT_JERSEY_SHOWCASE_SETTINGS: JerseyShowcaseSettings = {
   jerseys: [
     {
       id: 'jersey-1',
-      name: 'Official Catalyst White Jersey',
+      name: 'Official Catalyst White Edition',
       badgeText: 'Signature Batch Edition',
       tagText: 'RD27',
       frontImage: defaultWhiteJersey,
       backImage: defaultWhiteJersey,
-      subtitle: 'Custom Squad Kit',
-      title: 'Back Name & Number Print Included',
-      badge1: 'Custom Fit',
-      badge1Sub: 'Sizes S to 4XL',
+      subtitle: 'Official Batch Kit',
+      title: 'Official Batch 2027 T-Shirt',
+      badge1: 'Standard Fit',
+      badge1Sub: 'Sizes S to XXXL',
       badge2: '100% Cotton & Mesh',
     },
     {
@@ -129,11 +129,11 @@ export const DEFAULT_JERSEY_SHOWCASE_SETTINGS: JerseyShowcaseSettings = {
       tagText: 'Batch 2027',
       frontImage: darkHeroJersey,
       backImage: darkHeroJersey,
-      subtitle: 'Official Rag Day Jersey',
-      title: 'Personalized Name & Batch Print',
+      subtitle: 'Official Rag Day Edition',
+      title: 'Batch 2027 Commemorative Tee',
       badge1: 'Breathable Knit',
       badge1Sub: 'Athletic Cut',
-      badge2: 'Sublimation Print',
+      badge2: 'Screen & Sublimation Print',
     },
   ],
 };

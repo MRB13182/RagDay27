@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import {
   GenderType,
-  JerseySize,
+  TSHIRT_SIZES,
+  TShirtSize,
+  normalizeTShirtSize,
   PaymentMethod,
   RegistrationFormData,
   InvitationRecord,
@@ -18,7 +20,6 @@ import {
   toNullableUuid,
   detectFlaggedFields,
 } from '../services';
-import { JerseyGraphic } from './JerseyGraphic';
 import { BkashLogo, NagadLogo } from './PaymentBrandLogos';
 import { PhotoUploadField } from './PhotoUploadField';
 import { DuplicateRegistrationModal } from './DuplicateRegistrationModal';
@@ -60,8 +61,6 @@ interface RegistrationFormProps {
   onResetReRegister?: () => void;
   onGenderChange?: (gender: GenderType) => void;
 }
-
-const JERSEY_SIZES: JerseySize[] = ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL'];
 
 function formatRegistrationClosingDate(dateStr: string): string {
   try {
@@ -164,9 +163,7 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
     sender_mobile_no: '',
     payment_time: '',
     transaction_id: '',
-    jersey_back_name: 'STRIKER',
-    jersey_number: '27',
-    jersey_size: 'L',
+    tshirt_size: '',
   });
 
   const handleGenderSelect = (gender: GenderType) => {
@@ -200,7 +197,7 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
   const [copiedAccount, setCopiedAccount] = useState<string | null>(null);
   const [genderWarningMessage, setGenderWarningMessage] = useState('');
   const [currentStep, setCurrentStep] = useState(0);
-  const registrationSteps = ['Personal Information', 'Payment Details', 'Jersey Design', 'Review & Submit'];
+  const registrationSteps = ['Personal Information', 'Payment & T-Shirt Size', 'Review & Submit'];
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formErrors, setFormErrors] = useState<{ [key: string]: string }>({});
   const [submitErrorMessage, setSubmitErrorMessage] = useState<string | null>(null);
@@ -226,6 +223,7 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
     name: string;
     regNo: string;
     gender: GenderType;
+    tshirtSize?: string;
   } | null>(null);
 
   // Pre-load complete database record when recovering a rejected registration.
@@ -250,9 +248,7 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
       sender_mobile_no: initialRecord.sender_mobile_no || initialRecord.contact_mobile_number || prev.sender_mobile_no,
       payment_time: initialRecord.payment_time ?? prev.payment_time,
       transaction_id: initialRecord.transaction_id ?? prev.transaction_id,
-      jersey_back_name: initialRecord.jersey_back_name || prev.jersey_back_name || 'STRIKER',
-      jersey_number: initialRecord.jersey_number ?? prev.jersey_number ?? '27',
-      jersey_size: (initialRecord.jersey_size as JerseySize) || prev.jersey_size || 'L',
+      tshirt_size: normalizeTShirtSize(initialRecord.tshirt_size) || prev.tshirt_size || '',
     }));
     setRejectionReason(initialRecord.status === 'rejected' ? (initialRecord.reject_reason || null) : null);
     setEditingRegNo(initialRecord.status === 'rejected' ? initialRecord.registration_no : null);
@@ -452,16 +448,9 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
 
     if (!formData.payment_time.trim()) errors.payment_time = 'Payment time is required.';
 
-    // Jersey Validation
-    if (!formData.jersey_back_name.trim()) errors.jersey_back_name = 'Jersey name is required.';
-    if (formData.jersey_back_name.trim().length > 14) {
-      errors.jersey_back_name = 'Jersey name must be 14 characters or less.';
-    }
-    const jerseyNumStr = formData.jersey_number.trim();
-    if (!jerseyNumStr) {
-      errors.jersey_number = 'Jersey number is required.';
-    } else if (!/^\d{1,3}$/.test(jerseyNumStr)) {
-      errors.jersey_number = 'Jersey number must be 1 to 3 digits only (0–999).';
+    // T-Shirt Size Validation
+    if (!normalizeTShirtSize(formData.tshirt_size)) {
+      errors.tshirt_size = 'Please select your preferred T-shirt size.';
     }
 
     // Declaration Checkbox Validation
@@ -472,21 +461,33 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
     return errors;
   };
 
+  const fieldsByStep: Record<number, string[]> = {
+    0: ['full_name', 'class_roll', 'student_id', 'contact_mobile_number', 'academic_group', 'academic_section'],
+    1: ['sender_mobile_no', 'payment_time', 'transaction_id', 'tshirt_size'],
+    2: ['declaration'],
+  };
+
   const validateStep = (step: number) => {
     const allErrors = validateForm();
-    const fieldsByStep: Record<number, string[]> = {
-      0: ['full_name', 'class_roll', 'student_id', 'contact_mobile_number', 'academic_group', 'academic_section'],
-      1: ['sender_mobile_no', 'payment_time', 'transaction_id'],
-      2: ['jersey_back_name', 'jersey_number'],
-      3: ['declaration'],
-    };
-    const stepErrors = Object.fromEntries(fieldsByStep[step].filter(field => allErrors[field]).map(field => [field, allErrors[field]]));
-    setFormErrors(prev => ({ ...prev, ...stepErrors }));
-    return Object.keys(stepErrors).length === 0;
+    const stepFields = fieldsByStep[step] || [];
+    const nextErrors: { [key: string]: string } = { ...formErrors };
+    let hasError = false;
+    for (const field of stepFields) {
+      if (allErrors[field]) {
+        nextErrors[field] = allErrors[field];
+        hasError = true;
+      } else {
+        delete nextErrors[field];
+      }
+    }
+    setFormErrors(nextErrors);
+    return !hasError;
   };
 
   const goToNextStep = () => {
-    setFormErrors({});
+    if (!validateStep(currentStep)) {
+      return;
+    }
     setCurrentStep(step => Math.min(step + 1, registrationSteps.length - 1));
     setSubmitErrorMessage(null);
   };
@@ -531,6 +532,12 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
     const errors = validateForm();
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
+      const firstErrorStep = [0, 1, 2].find(stepIdx =>
+        (fieldsByStep[stepIdx] || []).some(field => Boolean(errors[field]))
+      );
+      if (typeof firstErrorStep === 'number') {
+        setCurrentStep(firstErrorStep);
+      }
       return;
     }
     setFormErrors({});
@@ -587,6 +594,7 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
         name: confirmedRecord.full_name,
         regNo: confirmedRecord.registration_no,
         gender: formData.gender,
+        tshirtSize: confirmedRecord.tshirt_size || formData.tshirt_size,
       });
 
       // Clear edit state if any
@@ -634,9 +642,7 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
       sender_mobile_no: record.sender_mobile_no || record.contact_mobile_number || prev.sender_mobile_no,
       payment_time: record.payment_time ?? prev.payment_time,
       transaction_id: record.transaction_id ?? prev.transaction_id,
-      jersey_back_name: record.jersey_back_name || prev.jersey_back_name || 'STRIKER',
-      jersey_number: record.jersey_number ?? prev.jersey_number ?? '27',
-      jersey_size: (record.jersey_size as JerseySize) || prev.jersey_size || 'L',
+      tshirt_size: normalizeTShirtSize(record.tshirt_size) || prev.tshirt_size || '',
     }));
     setRejectionReason(record.reject_reason || null);
     setEditingRegNo(record.registration_no);
@@ -718,7 +724,7 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
             Rag Day 27 Student Registration
           </h1>
           <p className="text-xs sm:text-sm mt-1.5 text-[#94A0B2]">
-            Select your wing gender first to unlock the enrollment form and personalized jersey preview.
+            Select your wing gender first to unlock the official Batch 27 registration form.
           </p>
         </div>
 
@@ -784,6 +790,31 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
         {/* State C: Gender selected — guided multi-step registration. */}
         {formData.gender === 'male' && (
           <form onSubmit={handleSubmit} className="mt-8 space-y-6 registration-form-gendered animate-fadeIn">
+            {/* Step Progress Indicator */}
+            <nav aria-label="Registration steps" className="grid grid-cols-3 gap-2 sm:gap-3">
+              {registrationSteps.map((label, idx) => {
+                const isActive = currentStep === idx;
+                const isDone = currentStep > idx;
+                return (
+                  <div
+                    key={label}
+                    className={`rounded-xl px-2.5 py-2 sm:px-3.5 sm:py-2.5 border text-center transition-colors ${
+                      isActive
+                        ? 'bg-[#8BEAFF]/12 border-[#8BEAFF]/60 text-[#F5F7FA]'
+                        : isDone
+                        ? 'bg-emerald-500/10 border-emerald-400/35 text-emerald-200'
+                        : 'bg-[#090C13]/80 border-[#C9D0D9]/14 text-[#8B95A5]'
+                    }`}
+                  >
+                    <div className="text-[10px] font-mono font-bold uppercase tracking-wider">
+                      Step {idx + 1}
+                    </div>
+                    <div className="text-[11px] sm:text-xs font-bold truncate mt-0.5">{label}</div>
+                  </div>
+                );
+              })}
+            </nav>
+
             <div className="space-y-8 animate-fadeIn">
               {/* ======================================================== */}
               {/* 2. PERSONAL INFORMATION                                  */}
@@ -1079,392 +1110,372 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
               </section>
 
               {/* ======================================================== */}
-              {/* 3. PAYMENT INFORMATION SECTION                           */}
+              {/* 3. PAYMENT INFORMATION & T-SHIRT SIZE SELECTION          */}
               {/* ======================================================== */}
-              <div className={`space-y-4 pt-2 ${currentStep === 1 ? '' : 'hidden'}`}>
-                <div className={`pb-2.5 font-display text-base sm:text-lg font-bold flex items-center justify-between ${sectionHeaderClasses}`}>
-                  <span className="flex items-center gap-2">
-                    <CreditCard className="w-4 h-4" />
-                    2. Payment Details
-                  </span>
-                  <span className="text-xs font-mono font-bold px-2.5 py-0.5 rounded-md bg-[#8BEAFF]/12 border border-[#8BEAFF]/30 text-[#8BEAFF]">
-                    Fee: {paymentSettings.registrationFee} BDT
-                  </span>
-                </div>
-
-                <div className={`p-4 sm:p-5 rounded-2xl ${subCardClasses} space-y-4`}>
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#C9D0D9]/12 pb-3">
-                    <div>
-                      <span className="text-xs font-bold uppercase tracking-wider text-[#C9D0D9] block">
-                        Official Payment Accounts ({formData.academic_group})
-                      </span>
-                      <p className="text-xs mt-0.5 text-[#8B95A5]">
-                        {paymentSettings.instructions || 'Send Personal payment (Send Money) and retain sender phone number.'}
-                      </p>
-                    </div>
+              <div className={`space-y-6 pt-2 ${currentStep === 1 ? '' : 'hidden'}`}>
+                <div className="space-y-4">
+                  <div className={`pb-2.5 font-display text-base sm:text-lg font-bold flex items-center justify-between ${sectionHeaderClasses}`}>
+                    <span className="flex items-center gap-2">
+                      <CreditCard className="w-4 h-4" />
+                      2. Payment Information
+                    </span>
+                    <span className="text-xs font-mono font-bold px-2.5 py-0.5 rounded-md bg-[#8BEAFF]/12 border border-[#8BEAFF]/30 text-[#8BEAFF]">
+                      Fee: {paymentSettings.registrationFee} BDT
+                    </span>
                   </div>
 
-                  {/* Payment Numbers: bKash & Nagad Obsidian Cards */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    {/* Group-scoped bKash account */}
-                    <div className="relative overflow-hidden p-4 rounded-2xl border border-[#C9D0D9]/22 bg-[#10141B] flex items-center justify-between gap-3">
-                      <div className="relative z-10 flex items-center gap-3 min-w-0">
-                        <div className="w-11 h-11 rounded-xl bg-white/95 flex items-center justify-center p-1.5 shrink-0">
-                          <BkashLogo className="w-7 h-7" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#C9D0D9]">bKash Personal</div>
-                          <div className="font-mono font-black text-sm sm:text-base text-[#F5F7FA] truncate tabular-nums">{activeBkashNumber || 'Not configured'}</div>
-                        </div>
-                      </div>
-                      <button type="button" disabled={!activeBkashNumber}
-                        onClick={() => {
-                          if (!activeBkashNumber) return;
-                          handleCopyAccount(activeBkashNumber.replace(/\D/g, '') || activeBkashNumber, 'bkash');
-                          setFormData(prev => ({ ...prev, send_method: 'bkash' }));
-                        }}
-                        className="relative z-10 px-3 py-2 rounded-xl text-xs font-extrabold bg-[#8BEAFF]/12 hover:bg-[#8BEAFF]/22 text-[#8BEAFF] border border-[#8BEAFF]/35 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer inline-flex items-center gap-1 shrink-0">
-                        {copiedAccount === 'bkash' ? <Check className="inline w-3.5 h-3.5" /> : <Copy className="inline w-3.5 h-3.5" />}
-                        {copiedAccount === 'bkash' ? 'Copied' : 'Copy'}
-                      </button>
-                    </div>
-
-                    {/* Group-scoped Nagad account */}
-                    <div className="relative overflow-hidden p-4 rounded-2xl border border-[#C9D0D9]/22 bg-[#10141B] flex items-center justify-between gap-3">
-                      <div className="relative z-10 flex items-center gap-3 min-w-0">
-                        <div className="w-11 h-11 rounded-xl bg-white/95 flex items-center justify-center p-1.5 shrink-0">
-                          <NagadLogo className="w-7 h-7" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#C9D0D9]">Nagad Personal</div>
-                          <div className="font-mono font-black text-sm sm:text-base text-[#F5F7FA] truncate tabular-nums">{activeNagadNumber || 'Not configured'}</div>
-                        </div>
-                      </div>
-                      <button type="button" disabled={!activeNagadNumber}
-                        onClick={() => {
-                          if (!activeNagadNumber) return;
-                          handleCopyAccount(activeNagadNumber.replace(/\D/g, '') || activeNagadNumber, 'nagad');
-                          setFormData(prev => ({ ...prev, send_method: 'nagad' }));
-                        }}
-                        className="relative z-10 px-3 py-2 rounded-xl text-xs font-extrabold bg-[#8BEAFF]/12 hover:bg-[#8BEAFF]/22 text-[#8BEAFF] border border-[#8BEAFF]/35 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer inline-flex items-center gap-1 shrink-0">
-                        {copiedAccount === 'nagad' ? <Check className="inline w-3.5 h-3.5" /> : <Copy className="inline w-3.5 h-3.5" />}
-                        {copiedAccount === 'nagad' ? 'Copied' : 'Copy'}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Highlight for Incomplete Payment if flagged */}
-                  {isFlagged('payment_amount') && (
-                    <div className="p-3 rounded-xl bg-rose-950/60 border border-rose-500/40 text-rose-200 text-xs font-bold flex items-center gap-2">
-                      <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
-                      <span>Previously, you made a mistake here. Please correct this.</span>
-                    </div>
-                  )}
-
-                  {/* Payment Inputs: 8. Send Method, 9. Sender Mobile No, 10. Payment Time, 11. Transaction ID */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
-                    {/* 8. Send Method */}
-                    <div>
-                      <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${labelClasses}`}>
-                        Send Method <span className="text-rose-400">*</span>
-                      </label>
-                      <div className="registration-field-row">
-                      <span className="registration-field-icon"><CreditCard className="w-[18px] h-[18px]" /></span>
-                      <select
-                        value={formData.send_method}
-                        onChange={e => setFormData({ ...formData, send_method: e.target.value as 'bkash' | 'nagad' })}
-                        className={`min-w-0 flex-1 px-4 py-3 rounded-xl text-sm font-semibold transition-colors outline-none cursor-pointer ${inputClasses} ${getFieldHighlightClass('send_method')}`}
-                      >
-                        <option value="bkash" className="bg-[#0B0F17] text-[#F5F7FA]">
-                          bKash
-                        </option>
-                        <option value="nagad" className="bg-[#0B0F17] text-[#F5F7FA]">
-                          Nagad
-                        </option>
-                      </select>
-                      </div>
-                      {isFlagged('send_method') && (
-                        <p className="text-rose-400 text-xs mt-1.5 font-bold flex items-center gap-1">
-                          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                          <span>Previously, you made a mistake here. Please correct this.</span>
-                        </p>
-                      )}
-                    </div>
-
-                    {/* 9. Sender Mobile No (Required) */}
-                    <div>
-                      <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${labelClasses}`}>
-                        Sender Mobile No <span className="text-rose-500">*</span>
-                      </label>
-                      <div className="registration-field-row">
-                      <span className="registration-field-icon"><Phone className="w-[18px] h-[18px]" /></span>
-                      <input
-                        type="tel"
-                        inputMode="numeric"
-                        pattern="[0-9]*"
-                        maxLength={11}
-                        placeholder="e.g. 01XXXXXXXXX"
-                        value={formData.sender_mobile_no}
-                        onKeyDown={handleNumericKeyDown}
-                        onPaste={e => {
-                          e.preventDefault();
-                          const val = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 11);
-                          setFormData(prev => ({ ...prev, sender_mobile_no: val }));
-                          if (formErrors.sender_mobile_no) setFormErrors(prev => ({ ...prev, sender_mobile_no: '' }));
-                        }}
-                        onChange={e => {
-                          const val = e.target.value.replace(/\D/g, '').slice(0, 11);
-                          setFormData(prev => ({ ...prev, sender_mobile_no: val }));
-                          if (formErrors.sender_mobile_no) setFormErrors(prev => ({ ...prev, sender_mobile_no: '' }));
-                        }}
-                        className={`min-w-0 flex-1 px-4 py-3 rounded-xl text-sm font-medium transition-colors outline-none ${inputClasses} ${getFieldHighlightClass('sender_mobile_no')}`}
-                      />
-                      </div>
-                      {(getMobileError(formData.sender_mobile_no) || formErrors.sender_mobile_no) && (
-                        <p className="text-rose-500 text-xs mt-1 font-semibold">
-                          {getMobileError(formData.sender_mobile_no) || formErrors.sender_mobile_no}
-                        </p>
-                      )}
-                      {isFlagged('sender_mobile_no') && (
-                        <p className="text-rose-400 text-xs mt-1.5 font-bold flex items-center gap-1">
-                          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                          <span>Previously, you made a mistake here. Please correct this.</span>
-                        </p>
-                      )}
-                    </div>
-
-                    {/* 10. Payment Time (Required) */}
-                    <div>
-                      <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${labelClasses}`}>
-                        Payment Time <span className="text-rose-500">*</span>
-                      </label>
-                      <div className="registration-field-row">
-                      <span className="registration-field-icon"><Clock className="w-[18px] h-[18px]" /></span>
-                      <input
-                        type="time"
-                        value={formData.payment_time}
-                        onChange={e => {
-                          setFormData({ ...formData, payment_time: e.target.value });
-                          if (formErrors.payment_time) setFormErrors(prev => ({ ...prev, payment_time: '' }));
-                        }}
-                        className={`min-w-0 flex-1 px-4 py-3 rounded-xl text-sm font-medium transition-colors outline-none ${inputClasses} ${getFieldHighlightClass('payment_time')}`}
-                      />
-                      </div>
-                      {formErrors.payment_time && (
-                        <p className="text-rose-500 text-xs mt-1 font-semibold">{formErrors.payment_time}</p>
-                      )}
-                      {isFlagged('payment_time') && (
-                        <p className="text-rose-400 text-xs mt-1.5 font-bold flex items-center gap-1">
-                          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                          <span>Previously, you made a mistake here. Please correct this.</span>
-                        </p>
-                      )}
-                    </div>
-
-                    {/* 11. Transaction ID (Optional) */}
-                    <div>
-                      <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${labelClasses}`}>
-                        Transaction ID
-                      </label>
-                      <div className="registration-field-row">
-                      <span className="registration-field-icon"><FileCheck className="w-[18px] h-[18px]" /></span>
-                      <input
-                        type="text"
-                        placeholder="e.g. 9J28DA10K"
-                        value={formData.transaction_id}
-                        onChange={e => setFormData({ ...formData, transaction_id: e.target.value })}
-                        className={`min-w-0 flex-1 px-4 py-3 rounded-xl text-sm font-medium transition-colors outline-none ${inputClasses} ${getFieldHighlightClass('transaction_id')}`}
-                      />
-                      </div>
-                      {isFlagged('transaction_id') && (
-                        <p className="text-rose-400 text-xs mt-1.5 font-bold flex items-center gap-1">
-                          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                          <span>Previously, you made a mistake here. Please correct this.</span>
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* ======================================================== */}
-              {/* 4. JERSEY CUSTOMIZATION & LIVE PREVIEW                   */}
-              {/* ======================================================== */}
-              <div className={`space-y-4 pt-2 ${currentStep === 2 ? '' : 'hidden'}`}>
-                <div className={`pb-2.5 font-display text-base sm:text-lg font-bold flex items-center justify-between ${sectionHeaderClasses}`}>
-                  <span className="flex items-center gap-2">
-                    <Shirt className="w-4 h-4" />
-                    4. Squad Kit Jersey Customization
-                  </span>
-                  <span className="text-xs font-normal opacity-75">Live Preview Updates Below</span>
-                </div>
-
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-                  {/* Left: Live Interactive Jersey Graphic */}
-                  <div className="lg:col-span-5 flex flex-col items-center justify-center p-4 rounded-3xl bg-[#090C13]/90 border border-[#8BEAFF]/25 shadow-inner">
-                    <JerseyGraphic
-                      name={formData.jersey_back_name}
-                      number={formData.jersey_number}
-                      gender="male"
-                      className="w-full max-w-[280px] h-[300px]"
-                    />
-                    <div className="mt-2 text-center text-xs text-[#C9D0D9] font-mono tabular-nums">
-                      {formData.jersey_back_name || 'YOUR NAME'} · <span className="text-[#8BEAFF]">#{formData.jersey_number !== '' ? formData.jersey_number : '27'}</span> · Size: {formData.jersey_size}
-                    </div>
-                  </div>
-
-                  {/* Right: Jersey Inputs */}
-                  <div className="lg:col-span-7 space-y-4">
-                    {/* 12. Jersey Back Name */}
-                    <div>
-                      <div className="flex items-center justify-between mb-1.5">
-                        <label className={`block text-xs font-bold uppercase tracking-wider ${labelClasses}`}>
-                          Jersey Back Name <span className="text-rose-500">*</span>
-                        </label>
-                        <span className="text-[10px] font-mono opacity-70">
-                          {formData.jersey_back_name.length}/14 max
-                        </span>
-                      </div>
-                      <div className="registration-field-row">
-                      <span className="registration-field-icon"><User className="w-[18px] h-[18px]" /></span>
-                      <input
-                        type="text"
-                        maxLength={14}
-                        placeholder="e.g. STRIKER"
-                        value={formData.jersey_back_name}
-                        onChange={e => {
-                          const val = e.target.value.toUpperCase();
-                          setFormData({ ...formData, jersey_back_name: val });
-                          if (formErrors.jersey_back_name) setFormErrors(prev => ({ ...prev, jersey_back_name: '' }));
-                        }}
-                        className={`min-w-0 flex-1 px-4 py-3 rounded-xl text-sm font-mono font-bold uppercase transition-colors outline-none ${inputClasses}`}
-                      />
-                      </div>
-                      {formErrors.jersey_back_name && (
-                        <p className="text-rose-500 text-xs mt-1 font-semibold">{formErrors.jersey_back_name}</p>
-                      )}
-                    </div>
-
-                    {/* 13. Jersey Number & 14. Jersey Size */}
-                    <div className="grid grid-cols-2 gap-4">
-                      {/* 13. Jersey Number */}
+                  <div className={`p-4 sm:p-5 rounded-2xl ${subCardClasses} space-y-4`}>
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#C9D0D9]/12 pb-3">
                       <div>
-                        <div className="flex items-center justify-between mb-1.5">
-                          <label className={`block text-xs font-bold uppercase tracking-wider ${labelClasses}`}>
-                            Jersey Number <span className="text-rose-500">*</span>
-                          </label>
-                          <span className="text-[10px] font-mono opacity-70">0–999</span>
-                        </div>
-                        <div className="registration-field-row">
-                        <span className="registration-field-icon"><Hash className="w-[18px] h-[18px]" /></span>
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          pattern="[0-9]*"
-                          maxLength={3}
-                          required
-                          placeholder="27"
-                          aria-label="Jersey number, 1 to 3 digits (0 to 999)"
-                          value={formData.jersey_number}
-                          onKeyDown={handleNumericKeyDown}
-                          onPaste={e => {
-                            e.preventDefault();
-                            const pasted = e.clipboardData.getData('text');
-                            const clean = pasted.replace(/\D/g, '').slice(0, 3);
-                            if (!clean || !/^\d{1,3}$/.test(clean)) {
-                              setFormErrors(prev => ({ ...prev, jersey_number: 'Enter 1 to 3 digits only (0–999).' }));
-                              return;
-                            }
-                            setFormData(prev => ({ ...prev, jersey_number: clean }));
-                            if (formErrors.jersey_number) setFormErrors(prev => ({ ...prev, jersey_number: '' }));
-                          }}
-                          onChange={e => {
-                            const raw = e.target.value;
-                            // Strictly allow digits only (0-9) and max 3 characters
-                            const clean = raw.replace(/\D/g, '').slice(0, 3);
-                            setFormData(prev => ({ ...prev, jersey_number: clean }));
-                            if (clean === '' || /^\d{1,3}$/.test(clean)) {
-                              if (formErrors.jersey_number) setFormErrors(prev => ({ ...prev, jersey_number: '' }));
-                            } else {
-                              setFormErrors(prev => ({ ...prev, jersey_number: 'Enter 1 to 3 digits only (0–999).' }));
-                            }
-                          }}
-                          onBlur={() => {
-                            const trimmed = formData.jersey_number.trim();
-                            if (!trimmed) {
-                              setFormErrors(prev => ({ ...prev, jersey_number: 'Jersey number is required (1 to 3 digits).' }));
-                            } else if (!/^\d{1,3}$/.test(trimmed)) {
-                              setFormErrors(prev => ({ ...prev, jersey_number: 'Enter 1 to 3 digits only (0–999).' }));
-                            } else if (formErrors.jersey_number) {
-                              setFormErrors(prev => ({ ...prev, jersey_number: '' }));
-                            }
-                          }}
-                          className={`jersey-number-input min-w-0 flex-1 w-full px-4 py-3 rounded-xl text-sm font-mono font-black transition-colors outline-none text-center ${inputClasses}`}
-                          aria-invalid={Boolean(formErrors.jersey_number)}
-                        />
-                        </div>
-                        <p className="text-[10px] mt-1 text-[#8993A1]">
-                          1 to 3 digits (0–999) · e.g. 5, 05, 005, 10, 99, 100 · Leading zeros preserved
+                        <span className="text-xs font-bold uppercase tracking-wider text-[#C9D0D9] block">
+                          Official Payment Accounts ({formData.academic_group})
+                        </span>
+                        <p className="text-xs mt-0.5 text-[#8B95A5]">
+                          {paymentSettings.instructions || 'Send Personal payment (Send Money) and retain sender phone number.'}
                         </p>
-                        {formErrors.jersey_number && (
-                          <p className="text-rose-500 text-xs mt-1 font-semibold">{formErrors.jersey_number}</p>
+                      </div>
+                    </div>
+
+                    {/* Payment Numbers: bKash & Nagad Obsidian Cards */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      {/* Group-scoped bKash account */}
+                      <div className="relative overflow-hidden p-4 rounded-2xl border border-[#C9D0D9]/22 bg-[#10141B] flex items-center justify-between gap-3">
+                        <div className="relative z-10 flex items-center gap-3 min-w-0">
+                          <div className="w-11 h-11 rounded-xl bg-white/95 flex items-center justify-center p-1.5 shrink-0">
+                            <BkashLogo className="w-7 h-7" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#C9D0D9]">bKash Personal</div>
+                            <div className="font-mono font-black text-sm sm:text-base text-[#F5F7FA] truncate tabular-nums">{activeBkashNumber || 'Not configured'}</div>
+                          </div>
+                        </div>
+                        <button type="button" disabled={!activeBkashNumber}
+                          onClick={() => {
+                            if (!activeBkashNumber) return;
+                            handleCopyAccount(activeBkashNumber.replace(/\D/g, '') || activeBkashNumber, 'bkash');
+                            setFormData(prev => ({ ...prev, send_method: 'bkash' }));
+                          }}
+                          className="relative z-10 px-3 py-2 rounded-xl text-xs font-extrabold bg-[#8BEAFF]/12 hover:bg-[#8BEAFF]/22 text-[#8BEAFF] border border-[#8BEAFF]/35 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer inline-flex items-center gap-1 shrink-0">
+                          {copiedAccount === 'bkash' ? <Check className="inline w-3.5 h-3.5" /> : <Copy className="inline w-3.5 h-3.5" />}
+                          {copiedAccount === 'bkash' ? 'Copied' : 'Copy'}
+                        </button>
+                      </div>
+
+                      {/* Group-scoped Nagad account */}
+                      <div className="relative overflow-hidden p-4 rounded-2xl border border-[#C9D0D9]/22 bg-[#10141B] flex items-center justify-between gap-3">
+                        <div className="relative z-10 flex items-center gap-3 min-w-0">
+                          <div className="w-11 h-11 rounded-xl bg-white/95 flex items-center justify-center p-1.5 shrink-0">
+                            <NagadLogo className="w-7 h-7" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#C9D0D9]">Nagad Personal</div>
+                            <div className="font-mono font-black text-sm sm:text-base text-[#F5F7FA] truncate tabular-nums">{activeNagadNumber || 'Not configured'}</div>
+                          </div>
+                        </div>
+                        <button type="button" disabled={!activeNagadNumber}
+                          onClick={() => {
+                            if (!activeNagadNumber) return;
+                            handleCopyAccount(activeNagadNumber.replace(/\D/g, '') || activeNagadNumber, 'nagad');
+                            setFormData(prev => ({ ...prev, send_method: 'nagad' }));
+                          }}
+                          className="relative z-10 px-3 py-2 rounded-xl text-xs font-extrabold bg-[#8BEAFF]/12 hover:bg-[#8BEAFF]/22 text-[#8BEAFF] border border-[#8BEAFF]/35 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer inline-flex items-center gap-1 shrink-0">
+                          {copiedAccount === 'nagad' ? <Check className="inline w-3.5 h-3.5" /> : <Copy className="inline w-3.5 h-3.5" />}
+                          {copiedAccount === 'nagad' ? 'Copied' : 'Copy'}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Highlight for Incomplete Payment if flagged */}
+                    {isFlagged('payment_amount') && (
+                      <div className="p-3 rounded-xl bg-rose-950/60 border border-rose-500/40 text-rose-200 text-xs font-bold flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+                        <span>Previously, you made a mistake here. Please correct this.</span>
+                      </div>
+                    )}
+
+                    {/* Payment Inputs: 8. Send Method, 9. Sender Mobile No, 10. Payment Time, 11. Transaction ID */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
+                      {/* 8. Send Method */}
+                      <div>
+                        <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${labelClasses}`}>
+                          Send Method <span className="text-rose-400">*</span>
+                        </label>
+                        <div className="registration-field-row">
+                        <span className="registration-field-icon"><CreditCard className="w-[18px] h-[18px]" /></span>
+                        <select
+                          value={formData.send_method}
+                          onChange={e => setFormData({ ...formData, send_method: e.target.value as 'bkash' | 'nagad' })}
+                          className={`min-w-0 flex-1 px-4 py-3 rounded-xl text-sm font-semibold transition-colors outline-none cursor-pointer ${inputClasses} ${getFieldHighlightClass('send_method')}`}
+                        >
+                          <option value="bkash" className="bg-[#0B0F17] text-[#F5F7FA]">
+                            bKash
+                          </option>
+                          <option value="nagad" className="bg-[#0B0F17] text-[#F5F7FA]">
+                            Nagad
+                          </option>
+                        </select>
+                        </div>
+                        {isFlagged('send_method') && (
+                          <p className="text-rose-400 text-xs mt-1.5 font-bold flex items-center gap-1">
+                            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                            <span>Previously, you made a mistake here. Please correct this.</span>
+                          </p>
                         )}
                       </div>
 
-                      {/* 14. Jersey Size */}
+                      {/* 9. Sender Mobile No (Required) */}
                       <div>
-                        <label className={`flex items-center gap-1.5 block text-xs font-bold uppercase tracking-wider mb-1.5 ${labelClasses}`}>
-                          <Shirt className="w-3.5 h-3.5 shrink-0" /> Jersey Size <span className="text-rose-500">*</span>
+                        <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${labelClasses}`}>
+                          Sender Mobile No <span className="text-rose-500">*</span>
                         </label>
                         <div className="registration-field-row">
-                        <span className="registration-field-icon"><Shirt className="w-[18px] h-[18px]" /></span>
-                        <select
-                          value={formData.jersey_size}
-                          onChange={e => setFormData({ ...formData, jersey_size: e.target.value as JerseySize })}
-                          className={`min-w-0 flex-1 px-4 py-3 rounded-xl text-sm font-semibold transition-colors outline-none cursor-pointer ${inputClasses}`}
-                        >
-                          {JERSEY_SIZES.map(sz => (
-                            <option
-                              key={sz}
-                              value={sz}
-                              className="bg-[#0B0F17] text-[#F5F7FA]"
-                            >
-                              Size {sz}
-                            </option>
-                          ))}
-                        </select>
+                        <span className="registration-field-icon"><Phone className="w-[18px] h-[18px]" /></span>
+                        <input
+                          type="tel"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          maxLength={11}
+                          placeholder="e.g. 01XXXXXXXXX"
+                          value={formData.sender_mobile_no}
+                          onKeyDown={handleNumericKeyDown}
+                          onPaste={e => {
+                            e.preventDefault();
+                            const val = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 11);
+                            setFormData(prev => ({ ...prev, sender_mobile_no: val }));
+                            if (formErrors.sender_mobile_no) setFormErrors(prev => ({ ...prev, sender_mobile_no: '' }));
+                          }}
+                          onChange={e => {
+                            const val = e.target.value.replace(/\D/g, '').slice(0, 11);
+                            setFormData(prev => ({ ...prev, sender_mobile_no: val }));
+                            if (formErrors.sender_mobile_no) setFormErrors(prev => ({ ...prev, sender_mobile_no: '' }));
+                          }}
+                          className={`min-w-0 flex-1 px-4 py-3 rounded-xl text-sm font-medium transition-colors outline-none ${inputClasses} ${getFieldHighlightClass('sender_mobile_no')}`}
+                        />
                         </div>
+                        {(getMobileError(formData.sender_mobile_no) || formErrors.sender_mobile_no) && (
+                          <p className="text-rose-500 text-xs mt-1 font-semibold">
+                            {getMobileError(formData.sender_mobile_no) || formErrors.sender_mobile_no}
+                          </p>
+                        )}
+                        {isFlagged('sender_mobile_no') && (
+                          <p className="text-rose-400 text-xs mt-1.5 font-bold flex items-center gap-1">
+                            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                            <span>Previously, you made a mistake here. Please correct this.</span>
+                          </p>
+                        )}
+                      </div>
+
+                      {/* 10. Payment Time (Required) */}
+                      <div>
+                        <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${labelClasses}`}>
+                          Payment Time <span className="text-rose-500">*</span>
+                        </label>
+                        <div className="registration-field-row">
+                        <span className="registration-field-icon"><Clock className="w-[18px] h-[18px]" /></span>
+                        <input
+                          type="time"
+                          value={formData.payment_time}
+                          onChange={e => {
+                            setFormData({ ...formData, payment_time: e.target.value });
+                            if (formErrors.payment_time) setFormErrors(prev => ({ ...prev, payment_time: '' }));
+                          }}
+                          className={`min-w-0 flex-1 px-4 py-3 rounded-xl text-sm font-medium transition-colors outline-none ${inputClasses} ${getFieldHighlightClass('payment_time')}`}
+                        />
+                        </div>
+                        {formErrors.payment_time && (
+                          <p className="text-rose-500 text-xs mt-1 font-semibold">{formErrors.payment_time}</p>
+                        )}
+                        {isFlagged('payment_time') && (
+                          <p className="text-rose-400 text-xs mt-1.5 font-bold flex items-center gap-1">
+                            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                            <span>Previously, you made a mistake here. Please correct this.</span>
+                          </p>
+                        )}
+                      </div>
+
+                      {/* 11. Transaction ID (Optional) */}
+                      <div>
+                        <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${labelClasses}`}>
+                          Transaction ID
+                        </label>
+                        <div className="registration-field-row">
+                        <span className="registration-field-icon"><FileCheck className="w-[18px] h-[18px]" /></span>
+                        <input
+                          type="text"
+                          placeholder="e.g. 9J28DA10K"
+                          value={formData.transaction_id}
+                          onChange={e => setFormData({ ...formData, transaction_id: e.target.value })}
+                          className={`min-w-0 flex-1 px-4 py-3 rounded-xl text-sm font-medium transition-colors outline-none ${inputClasses} ${getFieldHighlightClass('transaction_id')}`}
+                        />
+                        </div>
+                        {isFlagged('transaction_id') && (
+                          <p className="text-rose-400 text-xs mt-1.5 font-bold flex items-center gap-1">
+                            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                            <span>Previously, you made a mistake here. Please correct this.</span>
+                          </p>
+                        )}
                       </div>
                     </div>
                   </div>
                 </div>
+
+                {/* ======================================================== */}
+                {/* T-SHIRT SIZE SELECTION SECTION (UNDER PAYMENT)           */}
+                {/* ======================================================== */}
+                <section
+                  aria-labelledby="tshirt-size-heading"
+                  className={`p-4 sm:p-5 rounded-2xl ${subCardClasses} space-y-4 ${
+                    isFlagged('tshirt_size') || formErrors.tshirt_size ? 'border-rose-500/60' : ''
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3 border-b border-[#C9D0D9]/12 pb-3">
+                    <div className="flex items-center gap-3">
+                      <span className="w-10 h-10 rounded-xl border border-[#8BEAFF]/30 bg-[#8BEAFF]/10 text-[#8BEAFF] flex items-center justify-center shrink-0">
+                        <Shirt className="w-5 h-5" />
+                      </span>
+                      <div>
+                        <h3 id="tshirt-size-heading" className="font-display text-base sm:text-lg font-bold text-[#8BEAFF]">
+                          T-Shirt Size Selection <span className="text-rose-400">*</span>
+                        </h3>
+                        <p className="text-xs text-[#94A0B2] mt-0.5">
+                          Select your preferred T-shirt size.
+                        </p>
+                      </div>
+                    </div>
+                    {formData.tshirt_size && (
+                      <span className="px-2.5 py-1 rounded-lg bg-[#8BEAFF]/15 border border-[#8BEAFF]/40 font-mono text-xs font-extrabold text-[#8BEAFF] shrink-0">
+                        Size {formData.tshirt_size}
+                      </span>
+                    )}
+                  </div>
+
+                  <div
+                    role="radiogroup"
+                    aria-labelledby="tshirt-size-heading"
+                    aria-required="true"
+                    className="grid grid-cols-3 sm:grid-cols-6 gap-2.5 sm:gap-3"
+                  >
+                    {TSHIRT_SIZES.map((size) => {
+                      const isSelected = formData.tshirt_size === size;
+                      return (
+                        <button
+                          key={size}
+                          type="button"
+                          role="radio"
+                          aria-checked={isSelected}
+                          onClick={() => {
+                            setFormData(prev => ({ ...prev, tshirt_size: size as TShirtSize }));
+                            if (formErrors.tshirt_size) {
+                              setFormErrors(prev => ({ ...prev, tshirt_size: '' }));
+                            }
+                          }}
+                          className={`py-3 px-2 rounded-xl font-mono text-sm sm:text-base font-extrabold transition-all duration-150 flex items-center justify-center gap-1.5 cursor-pointer border ${
+                            isSelected
+                              ? 'bg-[#8BEAFF]/18 border-2 border-[#8BEAFF] text-[#F5F7FA] shadow-[0_0_20px_rgba(139,234,255,0.22)]'
+                              : 'bg-[#080B12]/90 border-[#C9D0D9]/18 text-[#C9D0D9] hover:border-[#8BEAFF]/50 hover:text-[#F5F7FA]'
+                          }`}
+                        >
+                          <span>{size}</span>
+                          {isSelected && <Check className="w-3.5 h-3.5 text-[#8BEAFF] shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {formErrors.tshirt_size && (
+                    <p role="alert" className="text-rose-400 text-xs font-semibold flex items-center gap-1.5">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span>{formErrors.tshirt_size}</span>
+                    </p>
+                  )}
+                  {isFlagged('tshirt_size') && (
+                    <p className="text-rose-400 text-xs font-bold flex items-center gap-1.5">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span>Previously, you made a mistake here. Please correct this.</span>
+                    </p>
+                  )}
+                </section>
               </div>
 
               {/* ======================================================== */}
-              {/* 5. DECLARATION */}
+              {/* 4. FINAL REVIEW & REGISTRATION SUBMISSION                */}
               {/* ======================================================== */}
-              <div className={`pt-4 border-t border-[#C9D0D9]/15 ${currentStep === 3 ? '' : 'hidden'}`}>
-                <label className="flex items-center gap-3 cursor-pointer select-none text-xs sm:text-sm font-medium py-2 text-[#C9D0D9]">
-                  <input
-                    type="checkbox"
-                    checked={declarationChecked}
-                    onChange={e => {
-                      setDeclarationChecked(e.target.checked);
-                      if (formErrors.declaration) setFormErrors(prev => ({ ...prev, declaration: '' }));
-                    }}
-                    className="w-4 h-4 rounded border-[#C9D0D9]/30 bg-[#080B12] text-[#8BEAFF] focus:ring-[#8BEAFF]/40 cursor-pointer shrink-0"
-                  />
-                  <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#8BEAFF]/30 bg-[#8BEAFF]/10 text-[#8BEAFF]"><ShieldCheck className="w-5 h-5" /></span>
-                  <span className="leading-tight">
-                    I confirm that all provided information is correct. I understand that incorrect information may cause rejection.
+              <div className={`space-y-5 pt-2 ${currentStep === 2 ? '' : 'hidden'}`}>
+                <div className={`pb-2.5 font-display text-base sm:text-lg font-bold flex items-center justify-between ${sectionHeaderClasses}`}>
+                  <span className="flex items-center gap-2">
+                    <ClipboardCheck className="w-4 h-4" />
+                    3. Final Review &amp; Submission
                   </span>
-                </label>
-                {formErrors.declaration && (
-                  <p className="text-rose-400 text-xs mt-1 font-semibold flex items-center gap-1">
-                    <AlertCircle className="w-3.5 h-3.5" />
-                    <span>{formErrors.declaration}</span>
-                  </p>
-                )}
+                  <span className="text-xs font-normal text-[#8B95A5]">Verify all details before submitting</span>
+                </div>
+
+                {/* Review Summary Card */}
+                <div className={`p-4 sm:p-5 rounded-2xl ${subCardClasses} space-y-4 text-xs`}>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="p-3.5 rounded-xl bg-[#0B0F17]/95 border border-[#C9D0D9]/14 space-y-1.5">
+                      <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#8BEAFF] block">
+                        Student Information
+                      </span>
+                      <div className="font-bold text-sm text-[#F5F7FA]">{formData.full_name || '—'}</div>
+                      <div className="text-[#C9D0D9] font-mono tabular-nums">
+                        Roll: {formData.class_roll || '—'} · ID: {formData.student_id || '—'}
+                      </div>
+                      <div className="text-[#94A0B2]">
+                        {formData.academic_group || '—'} · {formData.academic_section || '—'}
+                      </div>
+                      <div className="text-[#94A0B2] font-mono tabular-nums">
+                        Mobile: {formData.contact_mobile_number || '—'}
+                      </div>
+                    </div>
+
+                    <div className="p-3.5 rounded-xl bg-[#0B0F17]/95 border border-[#C9D0D9]/14 space-y-1.5">
+                      <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#8BEAFF] block">
+                        Payment &amp; T-Shirt Size
+                      </span>
+                      <div className="text-[#F5F7FA] font-bold capitalize">
+                        Method: {formData.send_method} · Time: <span className="font-mono">{formData.payment_time || '—'}</span>
+                      </div>
+                      <div className="text-[#94A0B2] font-mono tabular-nums">
+                        Sender: {formData.sender_mobile_no || '—'}
+                      </div>
+                      <div className="text-[#94A0B2] font-mono">
+                        Txn ID: {formData.transaction_id || 'Not Provided'}
+                      </div>
+                      <div className="pt-1 flex items-center gap-2">
+                        <span className="text-[#94A0B2] font-semibold">T-Shirt Size:</span>
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#8BEAFF]/15 border border-[#8BEAFF]/35 font-mono font-extrabold text-[#8BEAFF]">
+                          <Shirt className="w-3.5 h-3.5" />
+                          <span>{formData.tshirt_size || 'Not Selected'}</span>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Declaration */}
+                <div className="pt-2 border-t border-[#C9D0D9]/15">
+                  <label className="flex items-center gap-3 cursor-pointer select-none text-xs sm:text-sm font-medium py-2 text-[#C9D0D9]">
+                    <input
+                      type="checkbox"
+                      checked={declarationChecked}
+                      onChange={e => {
+                        setDeclarationChecked(e.target.checked);
+                        if (formErrors.declaration) setFormErrors(prev => ({ ...prev, declaration: '' }));
+                      }}
+                      className="w-4 h-4 rounded border-[#C9D0D9]/30 bg-[#080B12] text-[#8BEAFF] focus:ring-[#8BEAFF]/40 cursor-pointer shrink-0"
+                    />
+                    <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#8BEAFF]/30 bg-[#8BEAFF]/10 text-[#8BEAFF]"><ShieldCheck className="w-5 h-5" /></span>
+                    <span className="leading-tight">
+                      I confirm that all provided information is correct. I understand that incorrect information may cause rejection.
+                    </span>
+                  </label>
+                  {formErrors.declaration && (
+                    <p className="text-rose-400 text-xs mt-1 font-semibold flex items-center gap-1">
+                      <AlertCircle className="w-3.5 h-3.5" />
+                      <span>{formErrors.declaration}</span>
+                    </p>
+                  )}
+                </div>
               </div>
 
               {/* Global Error Banner */}
@@ -1582,9 +1593,17 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
               <div className="font-mono text-2xl font-black text-[#8BEAFF] tracking-wider tabular-nums">
                 {successModalData.regNo}
               </div>
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-bold">
-                <Clock className="w-3.5 h-3.5" />
-                <span>Status: Pending Review</span>
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-bold">
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>Status: Pending Review</span>
+                </div>
+                {successModalData.tshirtSize && (
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#8BEAFF]/12 border border-[#8BEAFF]/30 text-[#8BEAFF] text-xs font-mono font-bold">
+                    <Shirt className="w-3.5 h-3.5" />
+                    <span>T-Shirt Size: {successModalData.tshirtSize}</span>
+                  </div>
+                )}
               </div>
             </div>
 

@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase';
-import type { RegistrationFormData, InvitationRecord, GroupItem, SectionItem } from '../types';
+import { normalizeTShirtSize, type RegistrationFormData, type InvitationRecord, type GroupItem, type SectionItem } from '../types';
 import { DEFAULT_SECTIONS } from '../data/mockData';
 import { mapRowToInvitation } from './admin';
 
@@ -29,9 +29,7 @@ export function translateBackendError(error: any): string {
   if (/REGISTRATION_REVIEW_REQUIRED/i.test(message)) return 'The payment transaction appears on another registration. Organizer review is required.';
   if (/REQUIRED_FIELD_MISSING/i.test(message)) return 'Please complete all required registration fields.';
   if (/INVALID_PAYMENT_METHOD/i.test(message)) return 'Payment method must be bKash or Nagad.';
-  if (/INVALID_JERSEY_NUMBER/i.test(message)) return 'Jersey number must be a whole number from 0 to 999.';
-  if (/INVALID_JERSEY_NAME/i.test(message)) return 'Jersey back name must be 1–14 characters.';
-  if (/INVALID_JERSEY_SIZE/i.test(message)) return 'Invalid jersey size.';
+  if (/INVALID_TSHIRT_SIZE/i.test(message)) return 'Please select a valid T-shirt size (S, M, L, XL, XXL, XXXL).';
   if (/REJECTED_REGISTRATION_NOT_FOUND/i.test(message)) return 'The previous rejected registration could not be recovered.';
   if (/REJECTED_REGISTRATION_RECOVERY_REQUIRED/i.test(message)) return 'A rejected registration with these exact student details already exists. Please use the Register Again recovery flow.';
   if (/REJECTED_REGISTRATION_PROOF_FAILED/i.test(message)) return 'The recovery details do not exactly match the original rejected registration.';
@@ -238,7 +236,7 @@ export function detectFlaggedFields(reason?: string | null): Set<string> {
     text.includes('full name') ||
     text.includes('student name') ||
     /\bfull\s*name\b/i.test(text) ||
-    (/\bname\b/i.test(text) && !text.includes('jersey'))
+    /\bname\b/i.test(text)
   ) {
     flagged.add('full_name');
   }
@@ -347,6 +345,16 @@ export function detectFlaggedFields(reason?: string | null): Set<string> {
     flagged.add('payment_amount');
   }
 
+  // T-Shirt Size
+  if (
+    text.includes('t-shirt size') ||
+    text.includes('tshirt size') ||
+    text.includes('shirt size') ||
+    /\bsize\b/i.test(text)
+  ) {
+    flagged.add('tshirt_size');
+  }
+
   return flagged;
 }
 
@@ -380,9 +388,9 @@ export async function createRegistration(
     if (!/^\d{11}$/.test(senderTrim)) {
       return { success: false, errorMessage: 'Sender mobile number must contain exactly 11 digits.' };
     }
-    const jerseyNumTrim = form.jersey_number.trim();
-    if (!/^\d{1,3}$/.test(jerseyNumTrim)) {
-      return { success: false, errorMessage: 'Jersey number must be 1 to 3 digits only (0–999).' };
+    const tshirtSizeClean = normalizeTShirtSize(form.tshirt_size);
+    if (!tshirtSizeClean) {
+      return { success: false, errorMessage: 'Please select a valid T-shirt size (S, M, L, XL, XXL, XXXL).' };
     }
 
     const payload = {
@@ -397,9 +405,7 @@ export async function createRegistration(
       p_sender_mobile_no: form.sender_mobile_no.trim(),
       p_payment_time: formatPaymentTimeToPostgres(form.payment_time),
       p_transaction_id: form.transaction_id?.trim() || null,
-      p_jersey_back_name: form.jersey_back_name.trim(),
-      p_jersey_number: form.jersey_number.trim(),
-      p_jersey_size: form.jersey_size,
+      p_tshirt_size: tshirtSizeClean,
       p_gender: form.gender,
     };
 

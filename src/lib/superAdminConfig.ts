@@ -173,8 +173,8 @@ export function parseJerseyDesignContent(
     return [
       {
         id: 'jersey-design-card-1',
-        title: 'Official Rag Day Jersey',
-        description: 'Custom Squad Kit with Personalized Back Name & Number Print Included',
+        title: 'Official Rag Day T-Shirt',
+        description: 'Official Batch 2027 Edition — Available in Sizes S to XXXL',
         image: defaultImage,
         imageFilename: 'jersey-design.png',
       },
@@ -233,8 +233,8 @@ export function parseJerseyDesignContent(
   return cards.length > 0 ? cards : [
     {
       id: 'jersey-design-card-1',
-      title: 'Official Rag Day Jersey',
-      description: 'Custom Squad Kit with Personalized Back Name & Number Print Included',
+      title: 'Official Rag Day T-Shirt',
+      description: 'Official Batch 2027 Edition — Available in Sizes S to XXXL',
       image: defaultImage,
       imageFilename: 'jersey-design.png',
     },
@@ -867,8 +867,8 @@ export function getJerseyShowcaseCards(): JerseyDesignCard[] {
     return [
       {
         id: 'jersey-design-card-1',
-        title: 'Official Rag Day Jersey',
-        description: 'Custom Squad Kit with Personalized Back Name & Number Print Included',
+        title: 'Official Rag Day T-Shirt',
+        description: 'Official Batch 2027 Edition — Available in Sizes S to XXXL',
         image: fallbackImage,
         imageFilename: 'jersey-design.png',
       },

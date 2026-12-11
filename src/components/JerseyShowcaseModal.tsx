@@ -14,8 +14,8 @@ export const JerseyShowcaseModal: React.FC<JerseyShowcaseModalProps> = ({
   isOpen,
   onClose,
   imageSrc,
-  title = 'Batch 2027 Official Jersey Design',
-  description = 'High-resolution official squad kit design featuring front, back, and sleeve details.',
+  title = 'Batch 2027 Official Edition Design',
+  description = 'High-resolution official Batch 2027 design featuring front, back, and sleeve details.',
   fallbackImageSrc,
 }) => {
   const [zoom, setZoom] = useState<number>(1);

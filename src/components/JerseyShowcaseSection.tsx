@@ -68,8 +68,8 @@ export const JerseyShowcaseSection: React.FC<JerseyShowcaseSectionProps> = ({
       : [
           {
             id: 'jersey-design-card-default',
-            title: 'Official Rag Day Jersey',
-            description: 'Premium squad jersey with custom Batch 27 print.',
+            title: 'Official Rag Day T-Shirt',
+            description: 'Official Batch 2027 edition T-shirt available in sizes S to XXXL.',
             image: '',
             imageFilename: 'jersey-one.png',
           },
@@ -125,7 +125,7 @@ export const JerseyShowcaseSection: React.FC<JerseyShowcaseSectionProps> = ({
           </p>
 
           <p className="text-xs sm:text-sm text-[#C9D0D9]/80 mt-3 max-w-xl mx-auto leading-relaxed">
-            Every registered member receives the authentic squad kit with custom printed name &amp; number. Click any design to inspect full 4K artwork.
+            Every registered member receives the official Batch 2027 edition T-shirt in their selected size. Click any design to inspect full 4K artwork.
           </p>
         </motion.div>
 
@@ -256,7 +256,7 @@ export const JerseyShowcaseSection: React.FC<JerseyShowcaseSectionProps> = ({
               onClick={onRegisterClick}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border border-[#8BEAFF]/45 bg-[#10141B]/95 hover:bg-[#151B23] text-xs font-bold uppercase tracking-[0.12em] text-[#8BEAFF] hover:text-[#F5F7FA] transition-all cursor-pointer"
             >
-              <span>Customize Your Name &amp; Size on Registration</span>
+              <span>Select Your T-Shirt Size on Registration</span>
               <CheckCircle2 className="w-4 h-4" />
             </button>
           </motion.div>

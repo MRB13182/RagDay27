@@ -1,6 +1,17 @@
 export type GenderType = 'choose_one' | 'male' | 'female';
 
-export type JerseySize = 'S' | 'M' | 'L' | 'XL' | '2XL' | '3XL' | '4XL';
+export const TSHIRT_SIZES = ['S', 'M', 'L', 'XL', 'XXL', 'XXXL'] as const;
+export type TShirtSize = (typeof TSHIRT_SIZES)[number];
+
+export function normalizeTShirtSize(raw?: string | null): TShirtSize | '' {
+  const clean = String(raw || '').trim().toUpperCase();
+  if (clean === 'S' || clean === 'M' || clean === 'L' || clean === 'XL' || clean === 'XXL' || clean === 'XXXL') {
+    return clean;
+  }
+  if (clean === '2XL') return 'XXL';
+  if (clean === '3XL' || clean === '4XL') return 'XXXL';
+  return '';
+}
 
 export type SendMethod = 'bkash' | 'nagad';
 export type PaymentMethod = SendMethod;
@@ -20,9 +31,7 @@ export type InvitationStatus = 'pending' | 'approved' | 'rejected';
  * 9. Sender Mobile No
  * 10. Payment Time
  * 11. Transaction ID
- * 12. Jersey Back Name
- * 13. Jersey Number
- * 14. Jersey Size
+ * 12. T-Shirt Size
  */
 export interface RegistrationFormData {
   gender: GenderType;
@@ -39,9 +48,7 @@ export interface RegistrationFormData {
   sender_mobile_no: string;
   payment_time: string;
   transaction_id: string;
-  jersey_back_name: string;
-  jersey_number: string;
-  jersey_size: JerseySize;
+  tshirt_size: TShirtSize | '';
 }
 
 /**
@@ -49,7 +56,7 @@ export interface RegistrationFormData {
  * sl_no, registration_no, full_name, class_roll, student_id,
  * contact_mobile_number, academic_group, academic_section, student_photo,
  * send_method, sender_mobile_no, payment_time, transaction_id,
- * jersey_back_name, jersey_number, jersey_size, gender, status,
+ * tshirt_size, gender, status,
  * reject_reason, approved_by, rejected_by, approved_at, rejected_at,
  * created_at, updated_at
  */
@@ -69,9 +76,7 @@ export interface RegistrationRecord {
   sender_mobile_no: string;
   payment_time: string;
   transaction_id?: string;
-  jersey_back_name: string;
-  jersey_number: string;
-  jersey_size: string;
+  tshirt_size: string;
   gender: 'male' | 'female';
   status: InvitationStatus;
   reject_reason?: string;
@@ -172,10 +177,10 @@ export interface JerseyItem {
   tagText: string; // e.g. "RD27", "RD28", "Batch 2027", "Official Edition"
   frontImage: string; // URL or base64
   backImage: string; // URL or base64
-  subtitle: string; // e.g. "Custom Squad Kit"
-  title: string; // e.g. "Back Name & Number Print Included"
-  badge1: string; // e.g. "Custom Fit"
-  badge1Sub: string; // e.g. "Sizes S to 4XL"
+  subtitle: string; // e.g. "Official Batch Kit"
+  title: string; // e.g. "Official Batch 2027 T-Shirt"
+  badge1: string; // e.g. "Standard Fit"
+  badge1Sub: string; // e.g. "Sizes S to XXXL"
   badge2: string; // e.g. "100% Cotton & Mesh"
 }
 

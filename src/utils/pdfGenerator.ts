@@ -253,9 +253,7 @@ export const generateRegistrationListPDF = async (
     'STUDENT ID',
     'GROUP',
     'SECTION',
-    'JERSEY NAME',
-    'JERSEY NUMBER',
-    'JERSEY SIZE',
+    'T-SHIRT SIZE',
   ];
 
   const tableData = sortedRecords.map((record, index) => [
@@ -266,22 +264,18 @@ export const generateRegistrationListPDF = async (
     record.student_id || '–',
     record.academic_group || '–',
     record.academic_section || '–',
-    record.jersey_back_name || '–',
-    record.jersey_number ? `#${record.jersey_number}` : '–',
-    record.jersey_size || '–',
+    record.tshirt_size || '–',
   ]);
 
   const columnStyles: { [key: number]: any } = {
-    0: { cellWidth: 14, halign: 'center' },
-    1: { cellWidth: 26, fontStyle: 'bold', halign: 'center' },
-    2: { cellWidth: 46, fontStyle: 'bold' },
-    3: { cellWidth: 18, halign: 'center' },
-    4: { cellWidth: 26, halign: 'center' },
-    5: { cellWidth: 34 },
-    6: { cellWidth: 22, halign: 'center', fontStyle: 'bold' },
-    7: { cellWidth: 36, fontStyle: 'bold' },
-    8: { cellWidth: 25, halign: 'center' },
-    9: { cellWidth: 22, halign: 'center' },
+    0: { cellWidth: 15, halign: 'center' },
+    1: { cellWidth: 28, fontStyle: 'bold', halign: 'center' },
+    2: { cellWidth: 66, fontStyle: 'bold' },
+    3: { cellWidth: 20, halign: 'center' },
+    4: { cellWidth: 32, halign: 'center' },
+    5: { cellWidth: 44 },
+    6: { cellWidth: 28, halign: 'center', fontStyle: 'bold' },
+    7: { cellWidth: 36, halign: 'center', fontStyle: 'bold' },
   };
 
   autoTable(doc, {

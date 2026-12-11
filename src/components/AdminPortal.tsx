@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { SuperAdminDashboard } from '../super-admin/SuperAdminDashboard';
-import type { InvitationRecord, InvitationStatus, AdminProfile, PdfSettings, WebsiteSettings } from '../types';
+import { TSHIRT_SIZES, type TShirtSize, type InvitationRecord, type InvitationStatus, type AdminProfile, type PdfSettings, type WebsiteSettings } from '../types';
 import { signInPortalAdmin, signOutAdmin, signOutSuperAdmin } from '../lib/supabase';
 import { getRegistrationList } from '../services/admin';
 import { resolveStudentPhotoUrl } from '../services/storage';
@@ -85,6 +85,7 @@ const REJECTION_KEYWORD_CHIPS: { label: string; text: string }[] = [
   { label: 'Contact Mobile Number', text: 'Contact Mobile Number is invalid or unreachable.' },
   { label: 'Academic Group', text: 'Academic Group selection is incorrect.' },
   { label: 'Academic Section', text: 'Academic Section selection is incorrect.' },
+  { label: 'T-Shirt Size', text: 'Selected T-Shirt Size is invalid or needs confirmation.' },
   { label: 'Student Photo', text: 'Student Photo is invalid, blurry, or missing.' },
   { label: 'Send Method', text: 'Send Method (bKash/Nagad) does not match transaction proof.' },
   { label: 'Sender Mobile Number', text: 'Sender Mobile Number does not match payment statement.' },
@@ -140,6 +141,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
   // Filters & Search
   const [statusFilter, setStatusFilter] = useState<'all' | InvitationStatus>('all');
+  const [tshirtSizeFilter, setTshirtSizeFilter] = useState<'all' | TShirtSize>('all');
   const [searchTerm, setSearchTerm] = useState('');
 
   // Modals & In-flight actions
@@ -202,6 +204,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       setSelectedRecord(null);
       setRejectingRecord(null);
       setExportingGroup(null);
+      setStatusFilter('all');
+      setTshirtSizeFilter('all');
+      setSearchTerm('');
     }
   }, [isOpen]);
 
@@ -294,7 +299,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       if (statusFilter !== 'all' && r.status !== statusFilter) {
         return false;
       }
-      // Search query (Reg No, Full Name, Student ID, Roll, Contact No, Txn ID, Jersey Name)
+      // T-Shirt size filter
+      if (tshirtSizeFilter !== 'all' && r.tshirt_size !== tshirtSizeFilter) {
+        return false;
+      }
+      // Search query (Reg No, Full Name, Student ID, Roll, Contact No, Txn ID, T-Shirt Size)
       if (searchTerm.trim()) {
         const query = searchTerm.trim().toLowerCase();
         const matchesReg = r.registration_no?.toLowerCase().includes(query);
@@ -303,12 +312,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         const matchesRoll = r.class_roll?.toLowerCase().includes(query);
         const matchesMobile = r.contact_mobile_number?.includes(query) || r.sender_mobile_no?.includes(query);
         const matchesTxn = r.transaction_id?.toLowerCase().includes(query);
-        const matchesJersey = r.jersey_back_name?.toLowerCase().includes(query);
-        return Boolean(matchesReg || matchesName || matchesId || matchesRoll || matchesMobile || matchesTxn || matchesJersey);
+        const matchesSize = r.tshirt_size?.toLowerCase().includes(query);
+        return Boolean(matchesReg || matchesName || matchesId || matchesRoll || matchesMobile || matchesTxn || matchesSize);
       }
       return true;
     });
-  }, [adminRegistrations, statusFilter, searchTerm]);
+  }, [adminRegistrations, statusFilter, tshirtSizeFilter, searchTerm]);
 
   // Statistics
   const stats = useMemo(() => {
@@ -739,23 +748,42 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             })}
           </div>
 
-          <div className="relative min-w-56 sm:w-72">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#8B95A5]" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={e => setSearchTerm(e.target.value)}
-              placeholder="Search reg no, name, roll, txn…"
-              className="w-full pl-8 pr-8 py-2 rounded-xl glass-input text-xs outline-none transition-all"
-            />
-            {searchTerm && (
-              <button
-                onClick={() => setSearchTerm('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8B95A5] hover:text-[#F5F7FA] cursor-pointer"
+          <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+            <div className="relative">
+              <Shirt className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#8BEAFF] pointer-events-none" />
+              <select
+                value={tshirtSizeFilter}
+                onChange={e => setTshirtSizeFilter(e.target.value as 'all' | TShirtSize)}
+                aria-label="Filter by T-Shirt size"
+                className="pl-8 pr-7 py-2 rounded-xl glass-input text-xs font-bold text-[#F5F7FA] outline-none transition-all cursor-pointer"
               >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
+                <option value="all" className="bg-[#0B0F18] text-[#F5F7FA]">All Sizes</option>
+                {TSHIRT_SIZES.map(size => (
+                  <option key={size} value={size} className="bg-[#0B0F18] text-[#F5F7FA]">
+                    Size: {size}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="relative flex-1 min-w-56 sm:w-72">
+              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#8B95A5]" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={e => setSearchTerm(e.target.value)}
+                placeholder="Search reg no, name, roll, size, txn…"
+                className="w-full pl-8 pr-8 py-2 rounded-xl glass-input text-xs outline-none transition-all"
+              />
+              {searchTerm && (
+                <button
+                  onClick={() => setSearchTerm('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8B95A5] hover:text-[#F5F7FA] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
@@ -795,7 +823,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                     <th className="px-3.5 py-3 whitespace-nowrap">Student Name</th>
                     <th className="px-3.5 py-3 whitespace-nowrap">Roll / Section</th>
                     <th className="px-3.5 py-3 whitespace-nowrap">College ID</th>
-                    <th className="px-3.5 py-3 whitespace-nowrap">Jersey</th>
+                    <th className="px-3.5 py-3 whitespace-nowrap">T-Shirt Size</th>
                     <th className="px-3.5 py-3 whitespace-nowrap">Payment</th>
                     <th className="px-3.5 py-3 whitespace-nowrap">Status</th>
                     <th className="px-3.5 py-3 text-right whitespace-nowrap">Actions</th>
@@ -855,15 +883,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                           {r.student_id}
                         </td>
 
-                        {/* Jersey Info */}
+                        {/* T-Shirt Size */}
                         <td className="px-3.5 py-3 whitespace-nowrap">
-                          <div className="font-extrabold text-[#F5F7FA] flex items-center gap-1.5">
-                            <span className="font-mono text-[#8BEAFF]">#{r.jersey_number}</span>
-                            <span>{r.jersey_back_name}</span>
-                          </div>
-                          <div className="text-[11px] text-[#8B95A5]">
-                            Size: <strong className="text-[#C9D0D9]">{r.jersey_size}</strong>
-                          </div>
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#8BEAFF]/10 border border-[#8BEAFF]/30 font-mono font-black text-xs text-[#8BEAFF]">
+                            <Shirt className="w-3 h-3" />
+                            <span>{r.tshirt_size || '—'}</span>
+                          </span>
                         </td>
 
                         {/* Payment Info */}
@@ -1154,21 +1179,17 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 </div>
               </section>
 
-              {/* Jersey Customization */}
+              {/* T-Shirt Size */}
               <section className="space-y-2">
-                <h5 className="font-extrabold uppercase text-[10px] tracking-wider text-[#8B95A5]">Jersey Customization</h5>
+                <h5 className="font-extrabold uppercase text-[10px] tracking-wider text-[#8B95A5]">T-Shirt Size</h5>
                 <div className="p-3.5 rounded-2xl bg-[#090C13] border border-[#8BEAFF]/25 flex items-center justify-between">
-                  <div>
-                    <span className="text-[10px] text-[#8BEAFF] block uppercase font-bold">Back Print</span>
-                    <div className="text-sm font-black text-[#F5F7FA] flex items-center gap-2">
-                      <span className="font-mono text-base text-[#8BEAFF]">#{selectedRecord.jersey_number}</span>
-                      <span>{selectedRecord.jersey_back_name}</span>
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-[#8BEAFF]/12 border border-[#8BEAFF]/30 text-[#8BEAFF] grid place-items-center">
+                      <Shirt className="w-4 h-4" />
                     </div>
+                    <span className="text-xs font-bold text-[#C9D0D9]">Selected T-Shirt Size</span>
                   </div>
-                  <div className="text-right">
-                    <span className="text-[10px] text-[#8BEAFF] block uppercase font-bold">Selected Size</span>
-                    <div className="text-base font-black text-[#F5F7FA] font-mono">{selectedRecord.jersey_size}</div>
-                  </div>
+                  <div className="text-base font-black text-[#8BEAFF] font-mono">{selectedRecord.tshirt_size || '—'}</div>
                 </div>
               </section>
 
